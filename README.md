@@ -4,8 +4,8 @@ Downloads Checkmarx documentation as two independent jobs. Each writes to its ow
 
 | Job | Source | Output folder | Main deliverable |
 |---|---|---|---|
-| **User docs** | docs.checkmarx.com | `docs/` | one canonical Markdown file (plus separate API-reference and CxQL-reference parts), a page index, and compact views for agents |
-| **API spec** | live tenant catalog + Stoplight API reference | `api/` | one merged OpenAPI 3.0.3 candidate spec |
+| **User docs** | docs.checkmarx.com | `output/` (built in `docs/`) | one canonical Markdown file (plus separate API-reference and CxQL-reference parts), a page index, and compact views for agents |
+| **API spec** | live tenant catalog + Stoplight API reference | `output/` (built in `api/`) | one merged OpenAPI 3.0.3 candidate spec |
 
 The API stage never touches your existing spec; it produces a candidate and a drift report to review.
 
@@ -54,7 +54,26 @@ API exit codes: `0` ok, `1` fatal (source unreachable or needs a login), `10` br
 
 No credentials are used by default. The `ai-triage` and `remediation` `openapi.json` files need a login, so they are reported and skipped unless you opt in with `--auth-token-env`.
 
-## Output files
+## Where to find the latest files
+
+Everything you need is in **`output/`**, with the date in each name (the user docs and the API spec are refreshed separately, so their dates can differ). `output/README.md` lists the current files.
+
+```
+output/
+  README.md                                  index of the current files and their dates
+  cxone-user-docs-guide-<date>.md            the full user docs
+  cxone-user-docs-reference-<date>.md        compact view, load this first
+  cxone-user-docs-companion-<date>.jsonl     per-page summaries, for search
+  cxone-api-spec-<date>.json                 merged OpenAPI candidate
+  cxone-api-spec-report-<date>.md            spec drift report
+  cxone-mirror-bundle-<date>.zip             the five files above in one zip
+  supporting/                                lookup, API and CxQL parts, review, index, clusters, changes, drift, manifest
+  archive/<date>/                            earlier sets (newest 3 kept)
+```
+
+`python cx_docs_mirror.py --stage publish` builds it from the newest files in `docs/` and `api/`; it also runs at the end of the `api-spec`, `docs`, `views`, `enrich-check` and `all` stages. Publishing moves the previous set to `archive/`. Pruning of older generated files in `docs/` happens only on `publish` and `enrich-check`, and only once the newest guide has its companion. `docs/` and `api/` are working folders (caches, state, intermediates); read them only to debug.
+
+## Output files (working folders)
 
 ```
 docs/                                   user docs (generated, gitignored)
@@ -257,20 +276,20 @@ The CxOne Multi-Tool (`CxRW-Tools/CxOne_Multi-Tool`) reads this repo's API spec 
 
 - **Flags:** `--stage api-spec` (through `cx_docs_mirror.py`), `--baseline`, `--used-endpoints`, `--auth-token-env`.
 - **Exit codes:** `0` success, `1` fatal (a source was unreachable), `10` breaking drift on an endpoint in `--used-endpoints`, `11` the shrink guard fired and `api/cxone_openapi.json` was not written.
-- **Output files:** `api/cxone_openapi.json` (the spec) and `api/API-SPEC-REPORT.md` (the report).
+- **Output files:** `output/cxone-api-spec-<date>.json` (the spec) and `output/cxone-api-spec-report-<date>.md` (the report); the working copies are `api/cxone_openapi.json` and `api/API-SPEC-REPORT.md`.
 - **Operation fields:** `x-source`, `x-service`, `x-gateway-prefix`, `x-live-verified`, `x-last-synced`.
 
 Renaming or removing any of these is a breaking change. Add a note to the consumer repo in the same change.
 
 ## Looking up the user docs
 
-The generated `docs/` folder is git-ignored by design. Do not commit it. Consumers that need the user docs generate them locally, then look them up:
+The generated `output/`, `docs/` and `api/` folders are git-ignored by design. Do not commit it. Consumers that need the user docs generate them locally, then look them up:
 
-- Search the companion, `docs/checkmarx-one-docs-<date>-companion.jsonl`. It has one JSON object per line with `id`, `type`, `summary`, `aliases`, `ui_path`, `cli`, `api_paths` and, for variant pages, `variant_delta`. It is the search-friendly file.
-- Open the page in the main guide, `docs/checkmarx-one-docs-<date>.md`, by its anchor: `#p-<id>`. Every page heading carries that anchor.
+- Search the companion, `output/cxone-user-docs-companion-<date>.jsonl`. It has one JSON object per line with `id`, `type`, `summary`, `aliases`, `ui_path`, `cli`, `api_paths` and, for variant pages, `variant_delta`. It is the search-friendly file.
+- Open the page in the main guide, `output/cxone-user-docs-guide-<date>.md`, by its anchor: `#p-<id>`. Every page heading carries that anchor.
 
 ```bash
-grep -i '"aliases": \[.*Triage' docs/checkmarx-one-docs-2026-11-02-companion.jsonl
+grep -i '"aliases": \[.*Triage' output/cxone-user-docs-companion-2026-12-15.jsonl
 ```
 
 The companion is only present after the enrichment step has run (see [Agent views and the companion](#agent-views-and-the-companion)).
@@ -279,8 +298,8 @@ The companion is only present after the enrichment step has run (see [Agent view
 
 - Files are written to a `.tmp` sibling and renamed, so a killed run never leaves a half-written output. Any `.tmp` file left by an earlier crash is deleted at the start of the next run.
 - The extract JSON is the only intermediate and is removed once combine succeeds.
-- Everything else in `docs/` and `api/` is a deliverable, state or cache, as listed above. Files from earlier run dates are never deleted for you.
-- `docs/` and `api/` (except `api/overlay/`) are gitignored; only the tool is committed.
+- Everything else in `docs/` and `api/` is a deliverable, state or cache, as listed above. `--stage publish` (and `enrich-check`) deletes generated `docs/` files from earlier run dates once the newest set is complete; `output/archive/` keeps the previous published sets.
+- `docs/`, `output/` and `api/` (except `api/overlay/`) are gitignored; only the tool is committed.
 
 ## License
 

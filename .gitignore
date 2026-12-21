@@ -1,6 +1,8 @@
-# Generated output. The tool writes only to docs/ (user docs) and api/ (API spec);
+# Generated output. The tool writes to docs/ (user docs, working files), api/ (API spec, working files)
+# and output/ (the newest deliverables with dated names);
 # api/overlay/ holds hand-maintained input and stays tracked.
 /docs/
+/output/
 /api/*
 !/api/overlay/
 

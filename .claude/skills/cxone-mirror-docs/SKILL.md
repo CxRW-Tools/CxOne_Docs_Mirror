@@ -7,6 +7,8 @@ description: Bring every output of the Checkmarx docs mirror up to date, end to 
 
 This repository produces two sets of files, both gitignored, so a fresh clone has neither:
 
+- `output/`: **the newest deliverables, with dated names (start here)**, built by `--stage publish`. `api/` and `docs/`
+  below are working folders.
 - `api/`: `cxone_openapi.json` (a merged OpenAPI candidate) and `API-SPEC-REPORT.md` (drift, read first).
 - `docs/`: the faithful guide `checkmarx-one-docs-<date>.md` and its parts, `-index.json`, `-review.md`,
   `-reference.md`, `-lookup.md`, and the **separate** LLM companion `-companion.jsonl`.
@@ -99,20 +101,22 @@ By default do everything. If the user limits the scope ("just the API spec", "do
    - API spec: operation count and the top of `API-SPEC-REPORT.md` (breaking drift first, fetch problems).
    - Docs: pages, quality line, and the analysis counts printed by `analyze`.
    - Enrichment: pages with a record, rejected after the retry (most common reasons), approximate tokens.
-   - Which files to load: `docs/...-reference.md` first, then the guide; `api/cxone_openapi.json` for endpoints.
+   - Which files to load, all in `output/` (see `output/README.md`): `cxone-user-docs-reference-<date>.md` first, then
+     `cxone-user-docs-guide-<date>.md`; `cxone-api-spec-<date>.json` for endpoints.
 
 10. **Deliver.** Always the last step, after the report, on every run that produced output (including a run where
-    the user declined enrichment). Send the deliverables to the user with `SendUserFile` (status `proactive`),
-    one call, only the files that exist on disk for this run:
-    - `api/cxone_openapi.json`
-    - `api/API-SPEC-REPORT.md`
-    - `docs/checkmarx-one-docs-<date>-reference.md`
-    - `docs/checkmarx-one-docs-<date>.md`
-    - `docs/checkmarx-one-docs-<date>-companion.jsonl`
+    the user declined enrichment). First run `python cx_docs_mirror.py --stage publish`: it copies the newest files
+    into `output/` with dated names, moves older sets to `output/archive/`, removes older generated files from
+    `docs/`, and builds the zip. Then send with `SendUserFile` (status `proactive`), one call, only files that exist:
+    - `output/cxone-api-spec-<date>.json`
+    - `output/cxone-api-spec-report-<date>.md`
+    - `output/cxone-user-docs-reference-<date>.md`
+    - `output/cxone-user-docs-guide-<date>.md`
+    - `output/cxone-user-docs-companion-<date>.jsonl`
 
-    Use `<date>` from the guide's filename. Do not send the other `docs/` files or the `enrich-work/`, `enrich-cache/`
-    or `pages/` folders; they are working files. If the run stopped before a file was built, leave it out and say so
-    in the report.
+    The dates are in the filenames (the docs and the spec can differ). If asked for one download, send
+    `output/cxone-mirror-bundle-<date>.zip` with display "attach". Do not send `supporting/`, `archive/` or the working
+    folders. If the run stopped before a file was built, leave it out and say so in the report.
 
 ## Notes
 

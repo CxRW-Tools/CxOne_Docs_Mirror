@@ -39,6 +39,7 @@ Run everything (default), or any part in isolation:
     python cx_docs_mirror.py --stage views         # compact reference view + lookup tables
     python cx_docs_mirror.py --stage enrich-prep   # LLM step 1/3 (then /cxone-mirror-docs, then enrich-check)
     python cx_docs_mirror.py --stage api-spec --baseline path/to/cxone_openapi.json
+    python cx_docs_mirror.py --stage publish       # copy the newest files into output/ with dated names
 
 All knobs live in the CONFIG block below (target URL, what to include/exclude,
 crawl tuning, output paths, product ordering). Anything there can also be
@@ -77,6 +78,7 @@ import cx_docs_analysis
 import cx_docs_enrich
 import cx_docs_render as render
 import cx_docs_views
+import cx_publish
 
 # ===========================================================================
 # CONFIG  — edit these defaults; all are overridable via command-line flags.
@@ -1531,12 +1533,22 @@ def build_cfg(args: argparse.Namespace) -> SimpleNamespace:
     )
 
 
+def _publish_outputs(prune: bool = False) -> None:
+    """Copy the newest guide, views, companion and spec into output/. With prune, also delete the
+    generated files of older runs from docs/ (only once the newest set is complete)."""
+    cx_publish.publish(DOCS_DIR, cx_api_spec.API_OUT_DIR, cx_publish.OUT_DIR)
+    if prune:
+        removed = cx_publish.prune_working(DOCS_DIR)
+        if removed:
+            print(f"[publish] removed {len(removed)} generated files from older runs in {DOCS_DIR}/")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description="Checkmarx docs downloader: user docs (mirror -> extract -> combine) "
                     "and the Checkmarx One API spec (api-spec).")
     ap.add_argument("--stage", choices=["mirror", "extract", "combine", "compress", "analyze", "views",
-                                           "enrich-prep", "enrich-check", "docs", "api-spec", "all"],
+                                           "enrich-prep", "enrich-check", "docs", "api-spec", "publish", "all"],
                     default="all",
                     help="Which stage to run. docs = mirror+extract+combine+analyze+views; "
                          "all (default) = api-spec, then docs (exits with the api-spec code if the docs succeed). enrich-prep / enrich-check wrap the "
@@ -1591,6 +1603,7 @@ def main() -> None:
     if args.stage in ("api-spec", "all"):          # before the docs: analyze checks the guide's API paths against this spec
         api_code = cx_api_spec.run(cx_api_spec.build_cfg(args))
         if args.stage == "api-spec":
+            _publish_outputs()
             sys.exit(api_code)
     run_docs = args.stage in ("docs", "all") or (args.stage == "enrich-prep" and args.refresh)
     if run_docs or args.stage in ("mirror", "extract", "combine", "compress", "analyze", "views",
@@ -1612,6 +1625,8 @@ def main() -> None:
             stage_enrich_prep(cfg)
         if args.stage == "enrich-check":
             stage_enrich_check(cfg)
+    if args.stage in ("views", "docs", "all", "enrich-check", "publish"):
+        _publish_outputs(prune=args.stage in ("enrich-check", "publish"))
     sys.exit(api_code)
 
 
